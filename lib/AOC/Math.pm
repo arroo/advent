@@ -15,6 +15,8 @@ our %EXPORT_TAGS = (
 		minRef
 		max
 		maxRef
+		minmax
+		minmaxRef
 		sum
 		sumRef
 		prod
@@ -23,9 +25,12 @@ our %EXPORT_TAGS = (
 		chineseRemainder
 		manhattan
 		manhattanXY
+		euclideanDistance
+		euclideanDistanceSquared
 		determinant
 		lineLineIntersection
 		lineSegmentLineSegmentIntersection
+		pointOnLineSegment
 	)],
 );
 our @EXPORT_OK = (@{$EXPORT_TAGS{'all'}});
@@ -116,6 +121,16 @@ sub maxRef {
 
 sub max {
 	return maxRef(\@_);
+}
+
+sub minmaxRef {
+	my ($range) = @_;
+
+	return min($range), max($range);
+}
+
+sub minmax {
+	return minmaxRef(\@_);
 }
 
 sub sumRef {
@@ -235,6 +250,25 @@ sub manhattanXY {
 	my ($xS, $yS, $xD, $yD) = @_;
 
 	return ($xD - $xS), ($yD - $yS);
+}
+
+sub euclideanDistanceSquared {
+	my ($A, $B) = @_;
+
+	die "cannot find euclidean distance of mismatched vectors" unless (scalar @$A == scalar @$B);
+
+	my $total;
+	for my $i (0 .. $#$A) {
+		$total += ($A->[$i] - $B->[$i])**2;
+	}
+
+	return $total;
+}
+
+sub euclideanDistance {
+	my ($A, $B) = @_;
+
+	return sqrt(euclideanDistanceSquared($A, $B));
 }
 
 sub determinant {

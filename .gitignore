@@ -1,5 +1,10 @@
 input
+sample*
 *.sqlite
+
+# I forget what this is
+# I think I copied someone else's solution from somewhere
+cheat.pl
 
 # Binaries for programs and plugins
 *.exe

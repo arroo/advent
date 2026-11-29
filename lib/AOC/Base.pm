@@ -189,7 +189,7 @@ sub cardinalNeighbourKeys {
 }
 
 sub main {
-	my ($solveOne, $solveTwo) = @_;
+	my ($solveOne, $solveTwo, $parse) = @_;
 
 	my $input :shared = slurp();
 
@@ -198,7 +198,9 @@ sub main {
 		$solver = $solveOne;
 	}
 
-	my $solution = $solver->($input);
+	$parse //= sub {return @_};
+
+	my $solution = $solver->($parse->($input));
 
 	print "$solution\n";
 }

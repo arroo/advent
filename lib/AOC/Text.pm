@@ -137,6 +137,48 @@ sub addSGR {
 	return addReset(join('', sgr($n), $text));
 }
 
+sub arrToMapI {
+	my ($arr) = @_;
+
+	return { map { $arr->[$_] => $_ } (0 .. $#$arr) };
+}
+
+my %sgrN = (
+	%{arrToMapI(qw(
+		reset
+		bold
+		faint
+		italic
+		underlink
+		slow_blink
+		fast_blink
+		reverse
+		conceal
+		strikeout
+		default_font
+		alt_font_1
+		alt_font_2
+		alt_font_3
+		alt_font_4
+		alt_font_5
+		alt_font_6
+		alt_font_7
+		alt_font_8
+		alt_font_9
+		fraktur
+		double_underline
+		normal_intensity
+		not_italic
+		not_underlined
+		not_blinking
+		proportional_spacing
+		not_reversed
+		reveal
+		not_strikeout
+		
+	))},
+);
+
 sub bold {
 	return addSGR(1, @_);
 }
