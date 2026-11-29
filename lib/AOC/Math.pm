@@ -10,18 +10,27 @@ our %EXPORT_TAGS = (
 	'all' => [qw(
 		gcd
 		lcm
+		lcmRef
 		min
 		minRef
 		max
 		maxRef
+		minmax
+		minmaxRef
 		sum
 		sumRef
 		prod
 		prodRef
+		dotProd
 		chineseRemainder
 		manhattan
+		manhattanXY
+		euclideanDistance
+		euclideanDistanceSquared
+		determinant
 		lineLineIntersection
 		lineSegmentLineSegmentIntersection
+		pointOnLineSegment
 	)],
 );
 our @EXPORT_OK = (@{$EXPORT_TAGS{'all'}});
@@ -37,9 +46,32 @@ sub gcd {
 }
 
 sub lcm {
-	my ($x, $y) = @_;
+	my @n = @_;
 
-	($x && $y) and $x / gcd($x, $y) * $y or 0
+	return 0 unless (scalar @n);
+
+	my $lcm = $n[0];
+	my $y;
+	for (my $i = 1; $i < scalar @n; $i++) {
+		$lcm = $lcm / gcd($lcm, $n[$i]) * $n[$i];
+	}
+
+	return $lcm;
+
+	#my ($x, $y) = @_;
+	#($x && $y) and $x / gcd($x, $y) * $y or 0
+}
+
+sub lcmRef {
+	my ($items) = @_;
+
+	my $lcm = 1;
+
+	for my $i (@$items) {
+		$lcm = lcm($lcm, $i);
+	}
+
+	return $lcm;
 }
 
 # redo reduce to avoid the import
@@ -91,6 +123,16 @@ sub max {
 	return maxRef(\@_);
 }
 
+sub minmaxRef {
+	my ($range) = @_;
+
+	return min($range), max($range);
+}
+
+sub minmax {
+	return minmaxRef(\@_);
+}
+
 sub sumRef {
 	my ($arr) = @_;
 
@@ -123,6 +165,23 @@ sub prodRef {
 
 sub prod {
 	return prodRef(\@_);
+}
+
+# the dot product of 2 vectors
+sub dotProd {
+	my ($A, $B) = @_;
+
+	die "first arg not array: " . Dumper($A) unless (ref $A eq 'ARRAY');
+	die "second arg not array: " . Dumper($B) unless (ref $B eq 'ARRAY');
+
+	die "arrays not of same length\n" unless (scalar @$A == scalar @$B);
+
+	my $out = 1;
+	for my $i (0 .. $#$A) {
+		$out += $A->[$i] * $B->[$i];
+	}
+
+	return $out;
 }
 
 # apply the chinese remainder theorem - assumes it's solvable (mod values are coprime):
@@ -187,6 +246,37 @@ sub manhattan {
 	return abs($xD - $xS) + abs($yD - $yS);
 }
 
+sub manhattanXY {
+	my ($xS, $yS, $xD, $yD) = @_;
+
+	return ($xD - $xS), ($yD - $yS);
+}
+
+sub euclideanDistanceSquared {
+	my ($A, $B) = @_;
+
+	die "cannot find euclidean distance of mismatched vectors" unless (scalar @$A == scalar @$B);
+
+	my $total;
+	for my $i (0 .. $#$A) {
+		$total += ($A->[$i] - $B->[$i])**2;
+	}
+
+	return $total;
+}
+
+sub euclideanDistance {
+	my ($A, $B) = @_;
+
+	return sqrt(euclideanDistanceSquared($A, $B));
+}
+
+sub determinant {
+	my ($x1, $y1, $x2, $y2) = @_;
+
+	return $x1 * $y2 - $x2 * $y1;
+}
+
 sub lineLineIntersection {
 	my ($x0, $y0, $x1, $y1, $x2, $y2, $x3, $y3) = @_;
 
@@ -206,12 +296,12 @@ sub lineLineIntersection {
 	my $b2 = $fst->($C) - $fst->($D);
 	my $c2 = $a2 * $fst->($C) + $b2 * $scd->($C);
 
-	my $determinant = $a1 * $b2 - $a2 * $b1;
+	my $det = determinant($a1, $a2, $b1, $b2);
 
-	return undef if $determinant == 0;
+	return undef if $det == 0;
 
-	my $x = ($b2 * $c1 - $b1 * $c2) / $determinant;
-	my $y = ($a1 * $c2 - $a2 * $c1) / $determinant;
+	my $x = ($b2 * $c1 - $b1 * $c2) / $det;
+	my $y = ($a1 * $c2 - $a2 * $c1) / $det;
 
 	return [$x, $y];
 }
