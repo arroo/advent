@@ -4,7 +4,6 @@ use warnings;
 use strict;
 
 use threads;
-use threads::shared;
 
 use AOC::Base qw(:all);
 use AOC::Math qw(:all);
@@ -21,8 +20,7 @@ sub parse {
 
 	return reduce(
 		sub {
-			my $line :shared;
-			(my $acc, $line) = @_;
+			my ($acc, $line) = @_;
 
 			if ($line eq '') {
 				push @$acc, [];
@@ -39,8 +37,7 @@ sub parse {
 }
 
 sub solve {
-	my $lines :shared;
-	($lines, my $reflectionFn) = @_;
+	my ($lines, $reflectionFn) = @_;
 
 	my $threads = reduce(
 		sub {

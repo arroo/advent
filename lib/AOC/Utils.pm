@@ -3,14 +3,9 @@ package AOC::Utils;
 use strict;
 use warnings;
 
-use threads;
-use threads::shared;
-
 require Exporter;
 
 use Data::Dumper;
-use LWP::UserAgent;
-use HTML::Parser;
 
 our @ISA = qw(Exporter);
 our %EXPORT_TAGS = (
@@ -38,18 +33,12 @@ our %EXPORT_TAGS = (
 
 		makeInclusiveRangeTest
 		atLeastOne
-
-		submit
-		parseResponse
-
 	)],
 );
 our @EXPORT_OK = (@{$EXPORT_TAGS{'all'}});
 
-my $base = 'https://adventofcode.com';
-
 sub slurp {
-	my @lines :shared;
+	my @lines;
 
 	while (<STDIN>) {
 		chomp;
@@ -289,71 +278,6 @@ sub atLeastOne {
 
 		return 0;
 	};
-}
-
-sub getPuzzle {
-	my ($year, $day, $session) = @_;
-
-	my $ua = LWP::UserAgent->new();
-
-	my $url = "$base/$year/day/$day/input";
-
-	my $response;
-	{
-		local $SIG{__DIE__};
-		$response = $ua->get($url);
-	}
-	if ($@) {
-		
-	}
-}
-
-use Data::Dumper;
-
-sub submit {
-	my ($session, $year, $day, $level, $answer) = @_;
-
-	my $file = "answer";
-
-	my $url = "$base/$year/day/$day/$file";
-
-	my $body = "level=$level&answer=$answer";
-
-	my $ua = LWP::UserAgent->new();
-
-	my $req = HTTP::Request->new('POST', $url, [ cookie => "session=$session", 'content-type' => 'application/x-www-form-urlencoded' ], $body);
-
-	my $res = $ua->request($req);
-
-	my $code = $res->code();
-	my $content = $res->decoded_content();
-
-	if ($code ne '200') {
-		return ($code, $content);
-	}
-
-	if ($content =~ /that's the right answer/i) {
-	} elsif ($content =~ /did you already complete it/i) {
-	} elsif ($content =~ /that's not the right answer/i) {
-		if ($content =~ /please wait (.+) before trying again/i) {}
-	} elsif ($content =~ /you gave an answer too recently/i) {
-		if ($content =~ /you have (.+) left to wait/i) {}
-	} else {
-	}
-
-	return ($code, $content);
-}
-
-# this could probably be put into submit
-sub parseResponse {
-	my ($code, $content) = @_;
-
-	my $p = HTML::Parser->new();
-
-	# add handlers here?
-
-	$p->parse($content);
-	$p->eof();
 }
 
 1;

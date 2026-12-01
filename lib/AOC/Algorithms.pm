@@ -17,6 +17,7 @@ our %EXPORT_TAGS = (
 		standardReversePolishNotationGenerator
 		AStar
 		dijkstra
+		reconstructPath
 	)],
 );
 our @EXPORT_OK = (@{$EXPORT_TAGS{'all'}});
@@ -226,87 +227,133 @@ sub rpnRegexEvaluate {
         return eval $val;
 }
 
-#function reconstruct_path(cameFrom, current)
-#    total_path := {current}
-#    while current in cameFrom.Keys:
-#        current := cameFrom[current]
-#        total_path.prepend(current)
-#    return total_path
-#
-# A* taken from https://en.wikipedia.org/wiki/A*_search_algorithm
-#// A* finds a path from start to goal.
-#// h is the heuristic function. h(n) estimates the cost to reach goal from node n.
-sub AStar {
-	my ($start, $goal, $heuristicFn) = @_;
-#function A_Star(start, goal, h)
-	# The set of discovered nodes that may need to be (re-)expanded.
-	# Initially, only the start node is known.
-	# This is usually implemented as a min-heap or priority queue rather than a hash-set.
-	# openSet := {start}
-	my @openSet = ($start);
+# minimal binary min-heap of [priority, value] pairs, used by AStar and dijkstra
+sub heapPush {
+	my ($heap, $priority, $value) = @_;
 
-	# For node n, cameFrom[n] is the node immediately preceding it on the cheapest path from start
-	# to n currently known.
-	# cameFrom := an empty map
-	my %cameFrom;
+	push @$heap, [$priority, $value];
 
-	# For node n, gScore[n] is the cost of the cheapest path from start to n currently known.
-	# gScore := map with default value of Infinity
-	# gScore[start] := 0
-#
-#    // For node n, fScore[n] := gScore[n] + h(n). fScore[n] represents our current best guess as to
-#    // how short a path from start to finish can be if it goes through n.
-#    fScore := map with default value of Infinity
-#    fScore[start] := h(start)
-#
-#    while openSet is not empty
-#        // This operation can occur in O(1) time if openSet is a min-heap or a priority queue
-#        current := the node in openSet having the lowest fScore[] value
-#        if current = goal
-#            return reconstruct_path(cameFrom, current)
-#
-#        openSet.Remove(current)
-#        for each neighbor of current
-#            // d(current,neighbor) is the weight of the edge from current to neighbor
-#            // tentative_gScore is the distance from start to the neighbor through current
-#            tentative_gScore := gScore[current] + d(current, neighbor)
-#            if tentative_gScore < gScore[neighbor]
-#                // This path to neighbor is better than any previous one. Record it!
-#                cameFrom[neighbor] := current
-#                gScore[neighbor] := tentative_gScore
-#                fScore[neighbor] := tentative_gScore + h(neighbor)
-#                if neighbor not in openSet
-#                    openSet.add(neighbor)
-#
-#    // Open set is empty but goal was never reached
-#    return failure
-	return undef;
-}
+	my $i = $#$heap;
+	while ($i > 0) {
+		my $parent = int(($i - 1) / 2);
+		last if $heap->[$parent][0] <= $heap->[$i][0];
 
-sub dijkstra {
-	my ($graph, $source) = @_;
-
-	my @queue;
-	my %distance;
-	my %prev;
-
-	for my $node (@$graph) { # TODO: define data structure
-		$distance{$node} = ~0; # infinite distance
-		$previous{$node} = undef;
-		push @queue, $node;
+		@$heap[$parent, $i] = @$heap[$i, $parent];
+		$i = $parent;
 	}
 
-	$distance{$source} = 0;
+	return;
+}
 
-	while (scalar @queue > 0) {
-		@queue = sort { $distance{$a} <=> $distance{$b} } @queue;
+sub heapPop {
+	my ($heap) = @_;
 
-		my $node = shift @queue;
+	return if !@$heap;
 
-		for my $elem (grep { $_ } @$graph) { # TODO: what's this grep for?
-			my ($v) = grep { $_ ne $node } @$elem;
+	my $top = $heap->[0];
+	my $last = pop @$heap;
 
-		
+	if (@$heap) {
+		$heap->[0] = $last;
+
+		my $i = 0;
+		while (1) {
+			my ($l, $r) = (2*$i + 1, 2*$i + 2);
+			my $smallest = $i;
+
+			$smallest = $l if $l <= $#$heap && $heap->[$l][0] < $heap->[$smallest][0];
+			$smallest = $r if $r <= $#$heap && $heap->[$r][0] < $heap->[$smallest][0];
+			last if $smallest == $i;
+
+			@$heap[$smallest, $i] = @$heap[$i, $smallest];
+			$i = $smallest;
+		}
+	}
+
+	return @$top;
+}
+
+# walk back through a previous-node map from $node to the start, returning the path start-first
+sub reconstructPath {
+	my ($previous, $node) = @_;
+
+	my @path = ($node);
+	while (defined($node = $previous->{$node})) {
+		unshift @path, $node;
+	}
+
+	return \@path;
+}
+
+# A* taken from https://en.wikipedia.org/wiki/A*_search_algorithm
+#
+# nodes are strings (e.g. coordsKey output)
+# $goal: a node, or a sub taking a node and returning true when it is the goal
+# $neighboursFn: takes a node, returns a list of [neighbour, cost] pairs
+# $heuristicFn: takes a node, returns an estimate of the remaining cost that never overestimates
+#
+# returns (cost, path arrayref) of the cheapest path, or an empty list if the goal is unreachable
+sub AStar {
+	my ($start, $goal, $neighboursFn, $heuristicFn) = @_;
+
+	my $isGoal = ref $goal eq 'CODE' ? $goal : sub { return $_[0] eq $goal };
+
+	my %cameFrom;
+	my %gScore = ($start => 0);
+
+	my @openSet;
+	heapPush(\@openSet, $heuristicFn->($start), $start);
+
+	while (my ($fScore, $current) = heapPop(\@openSet)) {
+		# stale entry for a node already reached more cheaply
+		next if $fScore > $gScore{$current} + $heuristicFn->($current);
+
+		if ($isGoal->($current)) {
+			return ($gScore{$current}, reconstructPath(\%cameFrom, $current));
+		}
+
+		for my $edge ($neighboursFn->($current)) {
+			my ($neighbour, $cost) = @$edge;
+
+			my $tentative = $gScore{$current} + $cost;
+			next if exists $gScore{$neighbour} && $tentative >= $gScore{$neighbour};
+
+			$cameFrom{$neighbour} = $current;
+			$gScore{$neighbour} = $tentative;
+			heapPush(\@openSet, $tentative + $heuristicFn->($neighbour), $neighbour);
+		}
+	}
+
+	return;
+}
+
+# shortest distances from $source to every reachable node
+#
+# $neighboursFn: takes a node, returns a list of [neighbour, cost] pairs
+#
+# returns [\%distance, \%previous]; pass %previous to reconstructPath to get a path
+sub dijkstra {
+	my ($source, $neighboursFn) = @_;
+
+	my %distance = ($source => 0);
+	my %previous = ($source => undef);
+
+	my @queue;
+	heapPush(\@queue, 0, $source);
+
+	while (my ($dist, $node) = heapPop(\@queue)) {
+		# stale entry for a node already reached more cheaply
+		next if $dist > $distance{$node};
+
+		for my $edge ($neighboursFn->($node)) {
+			my ($neighbour, $cost) = @$edge;
+
+			my $alt = $dist + $cost;
+			next if exists $distance{$neighbour} && $alt >= $distance{$neighbour};
+
+			$distance{$neighbour} = $alt;
+			$previous{$neighbour} = $node;
+			heapPush(\@queue, $alt, $neighbour);
 		}
 	}
 

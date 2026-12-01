@@ -3,9 +3,6 @@ package AOC::Text;
 use strict;
 use warnings;
 
-use threads;
-use threads::shared;
-
 require Exporter;
 
 use AOC::Utils qw(:all);
