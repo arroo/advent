@@ -164,29 +164,23 @@ CREATE TABLE attempts (
 
 ## Phase 2: Repo cleanup
 
-- Remove `2021/15/nytprof/` (3.8 MB of profiler output) and add `nytprof*` to
-  `.gitignore`.
-- Trim `.gitignore`: most of it is a Go/vim template.
-- Add `*.mp4` to `.gitignore` before committing `2025/`
-  (`2025/01/output-golang.mp4` alone is 6 MB).
-- Untrack `2016/22/input2` and ignore `input*`. Advent of Code asks people not
-  to publish inputs.
-- Branches: each year is on its own branch, but `2019/` and `2025/` sit
-  untracked on `2023`, mixed with uncommitted `lib/AOC` changes. Commit the lib
-  changes, then move everything onto `master` so the shared library stops
-  drifting between branches.
+- [x] `2021/15/nytprof/`, the 2025/01 videos, every input and every sample
+  removed from git, including history; `input*`, `sample*`, `*.mp4` and
+  `nytprof*` are ignored.
+- [x] Branches merged onto `master`.
+- [ ] Trim `.gitignore`: most of it is a Go/vim template.
 
 ## Phase 3: Developer experience
 
-- **Self-contained library path.** Replace the `~/lib/AOC` symlink +
-  `PERL5LIB` setup with `use FindBin; use lib "$FindBin::Bin/../../lib";` in
-  solutions.
-- **`bin/new-day` scaffold.** Creates `YYYY/DD/`, copies a `solve.pl` template
-  that calls `main(\&one, \&two, \&parse)`, and fetches the input.
-- **Tests for `lib/AOC`.** Add `t/*.t` covering shared helpers (`parseGrid`,
-  `reduce`, `groupByBlankLine`, `transpose`, …) and run with `prove -l`.
-- **README.** Document the `~/.aoc` format, setup, how to run a day, and how to
-  submit.
+- [x] **README** covers setup, the `advent.pl` commands, the day-module layout,
+  `solve.pl` scripts, aoc.sqlite, tests and environment variables.
+- [x] **New-day scaffold**: `advent.pl setup`.
+- [ ] **Self-contained library path for `solve.pl` scripts.** They still need
+  the `~/lib/AOC` symlink + `PERL5LIB`; `advent.pl` and day modules don't.
+- [ ] **Tests for older `lib/AOC` helpers** (`parseGrid`, `reduce`,
+  `groupByBlankLine`, `transpose`, ...).
+- [ ] **2026 day 1 leftovers**: `2026/01/solve.pl` duplicates `Solve.pm`, and
+  `2026/solve.pl` is a loose template.
 
 ## Phase 4: Library tidy-ups (done)
 
