@@ -1,6 +1,8 @@
-input
+input*
 sample*
 *.sqlite
+*.mp4
+nytprof*
 
 # I forget what this is
 # I think I copied someone else's solution from somewhere
