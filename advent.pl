@@ -46,6 +46,8 @@ commands:
                         submit them unless the part is already solved
                         no args: today's puzzle; YEAR: every day of that year;
                         all: every year from $firstModuleYear on
+                        with input piped in (run YEAR DAY < sample) that input is
+                        used instead, and nothing is recorded or submitted
   fetch [YEAR [DAY]] [--force]
   fetch all [--force]
                         download inputs into aoc.sqlite, skipping stored ones unless
@@ -268,6 +270,19 @@ sub inputLines {
 	return [split /\r?\n/, $body, -1];
 }
 
+# stdin's chomped lines when it is a pipe or a redirected file, otherwise undef
+# (a terminal or /dev/null is not input, so interactive and cron runs work as usual)
+sub pipedLines {
+	return undef if !-p STDIN && !-f STDIN;
+
+	my @lines = <STDIN>;
+	die "no input on stdin\n" if scalar @lines == 0;
+
+	chomp @lines;
+
+	return \@lines;
+}
+
 # record an answer, submit it unless that's blocked or $noSubmit is set, and return a status line
 sub recordAndSubmit {
 	my ($dbh, $year, $day, $part, $answer, $noSubmit) = @_;
@@ -298,20 +313,24 @@ sub run {
 
 	my @targets = runTargets(@args);
 
-	my $dbh = connectDB();
+	# input piped or redirected in (e.g. a sample) is only solved: never recorded or submitted
+	my $stdinLines = pipedLines();
+	die "piped input needs a single day: $0 run YEAR DAY [PART] < FILE\n" if defined $stdinLines && scalar @targets != 1;
+
+	my $dbh = defined $stdinLines ? undef : connectDB();
 
 	for my $target (@targets) {
 		my ($year, $day, $parts) = @$target;
 
 		my $label = sprintf('%d/%02d', $year, $day);
 
-		if (!isUnlocked($year, $day)) {
+		if (!defined $stdinLines && !isUnlocked($year, $day)) {
 			print "$label: not unlocked yet\n";
 			next;
 		}
 
 		my $pkg = loadDay($year, $day);
-		my $lines = inputLines($dbh, $year, $day);
+		my $lines = $stdinLines // inputLines($dbh, $year, $day);
 		my $parse = $pkg->can('parse');
 
 		for my $part (@$parts) {
@@ -325,6 +344,11 @@ sub run {
 
 			if (!defined $answer || $answer =~ /^\s*$/) {
 				print "$label part $part: no answer\n";
+				next;
+			}
+
+			if (defined $stdinLines) {
+				print "$label part $part: $answer (piped input: not recorded or submitted)\n";
 				next;
 			}
 

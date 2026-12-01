@@ -92,11 +92,11 @@ if (!$pid) {
 my $run = sub {
 	my ($env, @args) = @_;
 	local @ENV{keys %$env} = values %$env;
-	return scalar `perl $tmp/advent.pl run @args 2>&1`;
+	return scalar `perl $tmp/advent.pl run @args < /dev/null 2>&1`;
 };
 my $posts = sub { open(my $f, '<', "$tmp/posts") or return 0; my @l = <$f>; return scalar @l };
 my $gets = sub { open(my $f, '<', "$tmp/gets") or return 0; my @l = <$f>; return scalar @l };
-my $fetch = sub { return scalar `perl $tmp/advent.pl fetch @_ 2>&1` };
+my $fetch = sub { return scalar `perl $tmp/advent.pl fetch @_ < /dev/null 2>&1` };
 
 is($run->({}, '2025 1 --no-submit'),
 	"2025/01 part 1: 7 (new answer, not submitted (--no-submit))\n2025/01 part 2: no answer\n",
@@ -125,6 +125,37 @@ is($posts->(), 4, 'four posts in total');
 
 like($run->({}, '2025 2'), qr/^2025\/02\/Solve\.pm doesn't exist; create it with: \S+ setup 2025$/, 'missing day module reported');
 like($run->({}, '2025 1 3'), qr/^part must be 1 or 2$/, 'bad part rejected');
+
+# piped input (e.g. a sample) is solved but never recorded, submitted or downloaded
+{
+	open(my $s, '>', "$tmp/sample") or die;
+	print $s "10\n20\n";
+	close $s;
+
+	my $attempts = sub { scalar `perl -I$repo/lib -MAOC::DB=connectDB -e 'print scalar(connectDB()->selectrow_array(q|SELECT COUNT(*) FROM attempts|))'` };
+	my ($attemptsBefore, $postsBefore, $getsBefore) = ($attempts->(), $posts->(), $gets->());
+
+	is(scalar `PART_TWO=999 perl $tmp/advent.pl run 2025 1 < $tmp/sample 2>&1`,
+		"2025/01 part 1: 30 (piped input: not recorded or submitted)\n2025/01 part 2: 999 (piped input: not recorded or submitted)\n",
+		'redirected sample solved without recording');
+	is(scalar `cat $tmp/sample | perl $tmp/advent.pl run 2025 1 1 2>&1`,
+		"2025/01 part 1: 30 (piped input: not recorded or submitted)\n",
+		'piped sample solved for one part');
+	is($attempts->(), $attemptsBefore, 'piped answers not recorded');
+	is($posts->(), $postsBefore, 'piped answers not submitted');
+	is($gets->(), $getsBefore, 'nothing downloaded for piped input');
+
+	# a second day module, so the year covers several days
+	system('mkdir', '-p', "$tmp/2025/02") == 0 or die;
+	open($s, '>', "$tmp/2025/02/Solve.pm") or die;
+	print $s "package AOC::2025::02::Solve;\nsub partOne { 1 }\nsub partTwo { 2 }\n1;\n";
+	close $s;
+	like(scalar `perl $tmp/advent.pl run 2025 < $tmp/sample 2>&1`, qr/^piped input needs a single day: /, 'piped input with several days rejected');
+	system('rm', '-r', "$tmp/2025/02") == 0 or die;
+	open($s, '>', "$tmp/empty") or die;
+	close $s;
+	like(scalar `perl $tmp/advent.pl run 2025 1 < $tmp/empty 2>&1`, qr/^no input on stdin$/, 'empty piped input rejected');
+}
 
 # fetch
 is($gets->(), 1, 'run downloaded the input once');
@@ -159,7 +190,7 @@ like($submit->("1\n", "$nextYear 1 1"), qr/^$nextYear\/01 is not unlocked yet$/,
 is($posts->(), $postsBefore + 1, 'rejected input never submitted');
 
 # session
-my $session = sub { return scalar `perl $tmp/advent.pl session @_ 2>&1` };
+my $session = sub { return scalar `perl $tmp/advent.pl session @_ < /dev/null 2>&1` };
 my $storedSession = sub { return scalar `perl -I$repo/lib -MAOC::DB=connectDB,session -e 'print session(connectDB())'` };
 my $aocFile = sub { open(my $f, '<', "$tmp/.aoc") or die; local $/; return scalar <$f> };
 

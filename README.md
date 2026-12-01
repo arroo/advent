@@ -15,6 +15,7 @@ downloads inputs, records answers and submits them.
   ./advent.pl session --set=<session cookie>
   ```
 
+- Add the repo to your `PATH` to run `advent.pl` from anywhere.
 - Set a User-Agent with contact details, as the Advent of Code author asks of
   automated tools:
 
@@ -33,6 +34,7 @@ optionally define `parse`, whose result is passed to the parts instead.
 ./advent.pl setup [YEAR] [DAYS]             # create YEAR/DD/Solve.pm stubs (default: this year, 12 days)
 ./advent.pl run [YEAR [DAY [PART]]]         # solve with the real input, record and submit answers
 ./advent.pl run all                         # every year that has day modules
+./advent.pl run YEAR DAY [PART] < FILE      # solve piped input (e.g. a sample): nothing recorded or submitted
 ./advent.pl fetch [YEAR [DAY]] [--force]    # download inputs into aoc.sqlite
 ./advent.pl submit [YEAR DAY] PART          # submit an answer read from stdin (piped or typed)
 ./advent.pl session [--set=KEY]             # check (or replace) the session cookie
@@ -51,6 +53,14 @@ when:
 - a numeric answer is outside the known too-high/too-low limits.
 
 Use `run --no-submit` to only record.
+
+Samples go next to the module, as `YEAR/DD/sample` (`sample2` and so on when
+a puzzle has more than one); `sample*` is gitignored. Piping one into `run`
+solves it without touching aoc.sqlite or the server:
+
+```
+advent.pl run 2026 1 < 2026/01/sample
+```
 
 `submit` is for puzzles whose answer comes from reading output (letters drawn in
 a grid, for example):
