@@ -16,24 +16,13 @@ sub makeSteps {
 	my %steps;
 	my @colours = split //, 'roygbv';
 
-	for (@colours) {
-		my $c = $colours[0];
-
-		push @colours, $c;
-		for my $i (0 .. scalar @colours-1) {
-			$steps{$c}{$colours[$i]} = $i;
+	for my $from (0 .. $#colours) {
+		for my $to (0 .. $#colours) {
+			$steps{$colours[$from]}{$colours[$to]} = ($to - $from) % 6 || 6;
 		}
-
-		shift @colours;
 	}
 
-
 	return \%steps;
-}
-
-sub parse {
-	my ($line) = @_;
-
 }
 
 sub partOne {
