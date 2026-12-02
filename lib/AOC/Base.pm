@@ -177,7 +177,11 @@ sub recordSolution {
 	my $attempt = AOC::DB::recordAttempt($dbh, $year, $day, $part, $solution);
 	my $correct = AOC::DB::correctAnswer($dbh, $year, $day, $part);
 
-	my $status = $attempt->{'is_new'} ? 'new answer recorded' : "seen before (run $attempt->{'runs'})";
+	# a correct answer's run count no longer changes, so it isn't shown
+	my $status =
+		$attempt->{'is_new'} ? 'new answer recorded' :
+		($attempt->{'verdict'} // '') eq 'correct' ? 'seen before' :
+		"seen before (run $attempt->{'runs'})";
 	if (defined $correct) {
 		$status .= $correct eq $attempt->{'answer'} ? ', correct' : ", correct answer is $correct";
 	} elsif (defined $attempt->{'verdict'}) {

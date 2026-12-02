@@ -44,6 +44,15 @@ is($a->{'runs'}, 2, 'repeat bumps runs');
 
 recordAttempt($dbh, 2023, 18, 2, '42');
 recordAttempt($dbh, 2023, 18, 1, '43');
+
+# once an answer is confirmed correct its run count stops; wrong answers keep counting
+$dbh->do(q|UPDATE attempts SET verdict = 'correct' WHERE part = 2 AND answer = '42'|);
+$a = recordAttempt($dbh, 2023, 18, 2, '42');
+is($a->{'runs'}, 1, 'correct answer: runs not incremented');
+ok(!$a->{'is_new'}, 'correct answer seen again is not new');
+is(recordAttempt($dbh, 2023, 18, 2, '42')->{'runs'}, 1, 'correct answer: runs still not incremented');
+is(recordAttempt($dbh, 2023, 18, 1, '42')->{'runs'}, 3, 'unconfirmed answer keeps counting');
+$dbh->do(q|UPDATE attempts SET verdict = NULL WHERE part = 2|);
 is(($dbh->selectrow_array('SELECT COUNT(*) FROM attempts'))[0], 3, 'one row per distinct year/day/part/answer');
 
 ok(!defined correctAnswer($dbh, 2023, 18, 1), 'no correct answer yet');

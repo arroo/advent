@@ -141,7 +141,7 @@ sub arrToMapI {
 }
 
 my %sgrN = (
-	%{arrToMapI(qw(
+	%{arrToMapI([qw(
 		reset
 		bold
 		faint
@@ -173,7 +173,7 @@ my %sgrN = (
 		reveal
 		not_strikeout
 		
-	))},
+	)])},
 );
 
 sub bold {

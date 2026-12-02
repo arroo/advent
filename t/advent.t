@@ -104,7 +104,7 @@ is($run->({}, '2025 1 --no-submit'),
 is($posts->(), 0, 'nothing posted');
 
 is($run->({}, '2025 1 1'), "2025/01 part 1: 7 (seen before (run 2), submitted: correct)\n", 'unsolved part is submitted');
-is($run->({}, '2025 1 1'), "2025/01 part 1: 7 (seen before (run 3), already solved (7))\n", 'solved part is not submitted again');
+is($run->({}, '2025 1 1'), "2025/01 part 1: 7 (seen before, already solved (7))\n", 'solved part is not submitted again');
 is($posts->(), 1, 'one post so far');
 
 is($run->({'PART_TWO' => 100}, '2025 1 2'), "2025/01 part 2: 100 (new answer, submitted: too_high, wait 60s)\n", 'wrong answer and its cooldown reported');
@@ -120,7 +120,7 @@ is($posts->(), 2, 'still only two posts');
 is($run->({'PART_TWO' => 50}, '2025 1 2'), "2025/01 part 2: 50 (new answer, submitted: wait, wait 30s)\n", 'too-recent reply reported');
 $sql->(q|UPDATE attempts SET wait_until = '2000-01-01T00:00:00Z'|);
 is($run->({'PART_TWO' => 50}, '2025 1 2'), "2025/01 part 2: 50 (seen before (run 2), submitted: correct)\n", 'an answer that got a wait reply is retried');
-is($run->({'PART_TWO' => 50}, '2025'), "2025/01 part 1: 7 (seen before (run 4), already solved (7))\n2025/01 part 2: 50 (seen before (run 3), already solved (50))\n", 'year run covers every day module');
+is($run->({'PART_TWO' => 50}, '2025'), "2025/01 part 1: 7 (seen before, already solved (7))\n2025/01 part 2: 50 (seen before, already solved (50))\n", 'year run covers every day module');
 is($posts->(), 4, 'four posts in total');
 
 like($run->({}, '2025 2'), qr/^2025\/02\/Solve\.pm doesn't exist; create it with: \S+ setup 2025$/, 'missing day module reported');
@@ -179,8 +179,12 @@ my $submit = sub {
 
 my $postsBefore = $posts->();
 is($submit->("\n  HELLO  \n\n", '2025 2 1'), "2025/02 part 1: HELLO (new answer, submitted: correct)\n", 'piped answer trimmed, recorded and submitted');
-is($submit->("HELLO\n", '2025 2 1'), "2025/02 part 1: HELLO (seen before (run 2), already solved (HELLO))\n", 'solved part not resubmitted');
-is($submit->("7\n", '2025 1 1'), "2025/01 part 1: 7 (seen before (run 5), already solved (7))\n", 'answers from run count as solved');
+is($submit->("HELLO\n", '2025 2 1'), "2025/02 part 1: HELLO (seen before, already solved (HELLO))\n", 'solved part not resubmitted');
+is($submit->("7\n", '2025 1 1'), "2025/01 part 1: 7 (seen before, already solved (7))\n", 'answers from run count as solved');
+
+my $runsOf = sub { scalar `perl -I$repo/lib -MAOC::DB=connectDB -e 'print scalar(connectDB()->selectrow_array(q|SELECT runs FROM attempts WHERE year = 2025 AND day = ? AND part = ? AND answer = ?|, undef, \@ARGV))' @_` };
+is($runsOf->(1, 1, 7), 2, 'correct answer kept the run count it was confirmed on');
+is($runsOf->(2, 1, 'HELLO'), 1, 'correct answer from submit kept its run count');
 is($posts->(), $postsBefore + 1, 'one submission');
 
 like($submit->("\n \n", '2025 2 2'), qr/^no answer given$/, 'blank input rejected');

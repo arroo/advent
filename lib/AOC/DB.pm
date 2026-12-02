@@ -219,22 +219,31 @@ sub sameInput {
 }
 
 # store an answer, or bump its run count if it was seen before
+# a correct answer's run count stops at the run that was confirmed correct
 # returns the row as a hash ref, with is_new set for first sightings
 sub recordAttempt {
 	my ($dbh, $year, $day, $part, $answer) = @_;
 
 	$answer =~ s/^\s+|\s+$//g;
 
+	my ($existing) = $dbh->selectrow_array(
+		q|SELECT id FROM attempts WHERE year = ? AND day = ? AND part = ? AND answer = ?|,
+		undef,
+		$year, $day, $part, $answer,
+	);
+
 	my $row = $dbh->selectrow_hashref(
 		q|INSERT INTO attempts (year, day, part, answer) VALUES (?, ?, ?, ?)
 		ON CONFLICT (year, day, part, answer)
-		DO UPDATE SET runs = runs + 1, last_seen = excluded.last_seen
+		DO UPDATE SET
+			runs = CASE WHEN verdict = 'correct' THEN runs ELSE runs + 1 END,
+			last_seen = excluded.last_seen
 		RETURNING *|,
 		undef,
 		$year, $day, $part, $answer,
 	);
 
-	$row->{'is_new'} = $row->{'runs'} == 1;
+	$row->{'is_new'} = !defined $existing;
 
 	return $row;
 }

@@ -125,6 +125,9 @@ use warnings;
 
 require Exporter;
 
+use Data::Dumper;
+\$Data::Dumper::Sortkeys = 1;
+
 our \@ISA = qw(Exporter);
 our \@EXPORT_OK = qw(partOne partTwo);
 
@@ -288,7 +291,12 @@ sub recordAndSubmit {
 	my ($dbh, $year, $day, $part, $answer, $noSubmit) = @_;
 
 	my $attempt = recordAttempt($dbh, $year, $day, $part, $answer);
-	my @status = ($attempt->{'is_new'} ? 'new answer' : "seen before (run $attempt->{'runs'})");
+	# a correct answer's run count no longer changes, so it isn't shown
+	my @status = (
+		$attempt->{'is_new'} ? 'new answer' :
+		($attempt->{'verdict'} // '') eq 'correct' ? 'seen before' :
+		"seen before (run $attempt->{'runs'})"
+	);
 
 	my $blocker = $noSubmit ? 'not submitted (--no-submit)' : submitBlocker($dbh, $attempt);
 	if (defined $blocker) {
