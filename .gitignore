@@ -3,6 +3,7 @@ sample*
 *.sqlite
 *.mp4
 nytprof*
+problem.*
 
 # I forget what this is
 # I think I copied someone else's solution from somewhere
