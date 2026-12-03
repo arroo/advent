@@ -11,8 +11,6 @@ our @ISA = qw(Exporter);
 our @EXPORT_OK = qw(partOne partTwo);
 
 sub makeSteps {
-	my () = @_;
-
 	my %steps;
 	my @colours = split //, 'roygbv';
 
