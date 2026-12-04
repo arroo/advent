@@ -9,7 +9,7 @@ use lib "$FindBin::Bin/lib";
 use Getopt::Long qw(GetOptionsFromArray);
 
 use AOC::Client qw(checkSession fetchInput fetchProblem submitAnswer);
-use AOC::DB qw(connectDB input recordAttempt session setSession storedInput storeInput submitBlocker recordVerdict);
+use AOC::DB qw(connectDB correctAnswer input recordAttempt session setSession storedInput storeInput submitBlocker recordVerdict);
 
 my $root = $FindBin::Bin;
 
@@ -295,6 +295,44 @@ sub pipedLines {
 	return \@lines;
 }
 
+# ANSI colour on a terminal, unless AOC_NO_COLOUR (or the NO_COLOR convention) is set to anything
+sub useColour {
+	return 0 if defined $ENV{'AOC_NO_COLOUR'} || defined $ENV{'NO_COLOR'};
+
+	return -t STDOUT ? 1 : 0;
+}
+
+my %colourCodes = (
+	'green' => 32,
+	'red' => 31,
+);
+
+sub colour {
+	my ($name, $text) = @_;
+
+	return $text if !useColour();
+
+	return "\e[$colourCodes{$name}m$text\e[0m";
+}
+
+# verdicts that mean the server rejected the answer
+my %wrongVerdicts = map { $_ => 1 } qw(wrong too_high too_low);
+
+# green when the answer is the known correct one, red when it is known to be wrong
+# (another answer is correct, or the server rejected this one), otherwise undef
+sub answerColour {
+	my ($dbh, $attempt) = @_;
+
+	my $correct = correctAnswer($dbh, @{$attempt}{qw(year day part)});
+	if (defined $correct) {
+		return $correct eq $attempt->{'answer'} ? 'green' : 'red';
+	}
+
+	return 'red' if defined $attempt->{'verdict'} && exists $wrongVerdicts{$attempt->{'verdict'}};
+
+	return undef;
+}
+
 # record an answer, submit it unless that's blocked or $noSubmit is set, and return a status line
 sub recordAndSubmit {
 	my ($dbh, $year, $day, $part, $answer, $noSubmit) = @_;
@@ -317,9 +355,15 @@ sub recordAndSubmit {
 		my $verdict = $result->{'verdict'} // "unrecognised response: $result->{'message'}";
 		push @status, "submitted: $verdict";
 		push @status, "wait $result->{'wait_seconds'}s" if defined $result->{'wait_seconds'};
+
+		$attempt->{'verdict'} = $result->{'verdict'};
 	}
 
-	return sprintf("%d/%02d part %d: %s (%s)\n", $year, $day, $part, $attempt->{'answer'}, join(', ', @status));
+	my $shown = $attempt->{'answer'};
+	my $colour = answerColour($dbh, $attempt);
+	$shown = colour($colour, $shown) if defined $colour;
+
+	return sprintf("%d/%02d part %d: %s (%s)\n", $year, $day, $part, $shown, join(', ', @status));
 }
 
 sub run {

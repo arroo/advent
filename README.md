@@ -56,6 +56,11 @@ when:
 
 Use `run --no-submit` to only record.
 
+On a terminal, `run` and `submit` colour the answer green when it matches the
+known correct answer and red when it is known to be wrong (another answer is
+correct, or the server rejected this one). Set `AOC_NO_COLOUR` (or `NO_COLOR`)
+to turn this off; output that is piped or redirected is never coloured.
+
 Samples go next to the module, as `YEAR/DD/sample` (`sample2` and so on when
 a puzzle has more than one); `sample*` is gitignored. Piping one into `run`
 solves it without touching aoc.sqlite or the server:
