@@ -35,7 +35,9 @@ optionally define `parse`, whose result is passed to the parts instead.
 ./advent.pl run [YEAR [DAY [PART]]]         # solve with the real input, record and submit answers
 ./advent.pl run all                         # every year that has day modules
 ./advent.pl run YEAR DAY [PART] < FILE      # solve piped input (e.g. a sample): nothing recorded or submitted
-./advent.pl fetch [YEAR [DAY]] [--force]    # download inputs into aoc.sqlite
+./advent.pl fetch [YEAR [DAY]] [--force]    # download inputs into aoc.sqlite (one day: also printed as is)
+./advent.pl problem [YEAR DAY]              # save the puzzle page (part 2 too once unlocked) to YEAR/DD/problem.html
+./advent.pl input [YEAR DAY]                # print the input as is
 ./advent.pl submit [YEAR DAY] PART          # submit an answer read from stdin (piped or typed)
 ./advent.pl session [--set=KEY]             # check (or replace) the session cookie
 ./advent.pl help

@@ -67,6 +67,9 @@ if (!$pid) {
 				(400, "Puzzle inputs differ by user.  Please log in to get your puzzle input.\n");
 		} elsif ($req =~ m{^GET /2025/day/1/input}) {
 			($status, $content) = (200, "3\n4\n");
+		} elsif ($req =~ m{^GET /2025/day/1 }) {
+			# part 2 only shows up for a logged-in session
+			($status, $content) = (200, $cookie eq 'tok' ? "<main>part 1 part 2</main>\n" : "<main>part 1</main>\n");
 		} elsif ($req =~ m{^POST /2025/day/1/answer} && exists $answers{$body}) {
 			# the second "too recently" for 50 turns into a correct answer
 			my $reply = $body eq 'answer=50&level=2' && $seen{$body}++ ? "That's the right answer!" : $answers{$body};
@@ -160,13 +163,36 @@ like($run->({}, '2025 1 3'), qr/^part must be 1 or 2$/, 'bad part rejected');
 # fetch
 is($gets->(), 1, 'run downloaded the input once');
 is($fetch->('2025 1'), "2025/01: already stored\n", 'stored input is not downloaded again');
-is($fetch->('2025 1 --force'), "2025/01: stored, 4 bytes\n", '--force downloads it again');
+is(scalar `perl $tmp/advent.pl fetch 2025 1 --force < /dev/null 2>/dev/null`, "3\n4\n", '--force downloads it again and prints it as is');
 is($gets->(), 2, 'one more download');
+is($fetch->('2025 1 --force'), "2025/01: stored, 4 bytes\n3\n4\n", 'status line on stderr');
+is($gets->(), 3, 'one more download');
 like($fetch->('2025 2'), qr/^fetching 2025 day 2 input failed: HTTP 500: unexpected$/, 'download failure reported');
 my $nextYear = (gmtime)[5] + 1901;
 like($fetch->("$nextYear 1"), qr/^$nextYear\/01: not unlocked yet$/, 'locked day skipped');
-is($gets->(), 3, 'locked day not requested');
+is($gets->(), 4, 'locked day not requested');
 like($fetch->('2025 13'), qr/^day must be between 1 and 12$/, 'day outside the year rejected');
+
+# input
+is(scalar `perl $tmp/advent.pl input 2025 1 < /dev/null 2>&1`, "3\n4\n", 'stored input printed as is');
+is($gets->(), 4, 'stored input not downloaded');
+like(scalar `perl $tmp/advent.pl input 2025 < /dev/null 2>&1`, qr/^usage: \S+ input \[YEAR DAY\]$/, 'one argument rejected');
+like(scalar `perl $tmp/advent.pl input $nextYear 1 < /dev/null 2>&1`, qr/^$nextYear\/01 is not unlocked yet$/, 'locked day rejected');
+
+# problem: always downloaded, so a page saved before part 2 unlocked is replaced
+{
+	my $saved = sub { open(my $f, '<', "$tmp/2025/01/problem.html") or return undef; local $/; return scalar <$f> };
+	open(my $p, '>', "$tmp/2025/01/problem.html") or die;
+	print $p "<main>part 1</main>\n";
+	close $p;
+
+	is(scalar `perl $tmp/advent.pl problem 2025 1 < /dev/null 2>&1`, "saved 2025/01/problem.html\n", 'puzzle page saved');
+	is($saved->(), "<main>part 1 part 2</main>\n", 'earlier copy replaced, fetched with the session');
+	is($gets->(), 5, 'puzzle page downloaded');
+
+	is(scalar `perl $tmp/advent.pl problem 2025 3 < /dev/null 2>&1`, "fetching 2025 day 3 puzzle failed: HTTP 500: unexpected\n", 'download failure reported');
+	ok(!-e "$tmp/2025/03", 'nothing created on failure');
+}
 
 # submit: answers come from stdin
 my $submit = sub {

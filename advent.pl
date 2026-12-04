@@ -8,7 +8,7 @@ use lib "$FindBin::Bin/lib";
 
 use Getopt::Long qw(GetOptionsFromArray);
 
-use AOC::Client qw(checkSession fetchInput submitAnswer);
+use AOC::Client qw(checkSession fetchInput fetchProblem submitAnswer);
 use AOC::DB qw(connectDB input recordAttempt session setSession storedInput storeInput submitBlocker recordVerdict);
 
 my $root = $FindBin::Bin;
@@ -26,6 +26,8 @@ my %commands = (
 	'setup' => \&setup,
 	'run' => \&run,
 	'fetch' => \&fetch,
+	'problem' => \&problem,
+	'input' => \&inputCommand,
 	'submit' => \&submit,
 	'session' => \&sessionCommand,
 );
@@ -53,6 +55,13 @@ commands:
                         download inputs into aoc.sqlite, skipping stored ones unless
                         --force; no args: today's input; YEAR: every day of that
                         year; all: every year from $firstYear on
+                        a single day's downloaded input is printed to stdout as is
+                        (status lines go to stderr)
+  problem [YEAR DAY]    download the puzzle page (with part 2 once it's unlocked) to
+                        YEAR/DD/problem.html, replacing any earlier copy;
+                        no YEAR DAY: today's puzzle
+  input [YEAR DAY]      print the day's input as is, downloading it if it isn't
+                        stored; no YEAR DAY: today's puzzle
   submit [YEAR DAY] PART
                         read an answer from stdin (piped, or typed at the prompt),
                         record it in aoc.sqlite and submit it, with the same skip
@@ -444,8 +453,76 @@ sub fetch {
 		storeInput($dbh, $year, $day, $body);
 		$downloads++;
 
+		# a single day's input is shown as is, so stdout carries nothing else
+		if (scalar @targets == 1) {
+			print STDERR "$label: stored, " . length($body) . " bytes\n";
+			print $body;
+			next;
+		}
+
 		print "$label: stored, " . length($body) . " bytes\n";
 	}
+
+	return;
+}
+
+# work out (year, day) from problem's and input's arguments: none (today), or YEAR DAY
+sub dayArgs {
+	my ($command, @args) = @_;
+
+	die "usage: $0 $command [YEAR DAY]\n" if scalar @args != 0 && scalar @args != 2;
+
+	my ($year, $day);
+	if (scalar @args == 0) {
+		my $month;
+		($year, $month, $day) = easternToday();
+		die "no puzzle today: puzzles are released in December\n" if $month != 12;
+	} else {
+		for my $arg (@args) {
+			die "not a number: $arg\n" if $arg !~ /^\d+$/;
+		}
+
+		($year, $day) = map { $_ + 0 } @args;
+	}
+
+	die "year must be $firstYear or later: $year\n" if $year < $firstYear;
+	die "day must be between 1 and " . daysInYear($year) . "\n" if $day < 1 || $day > daysInYear($year);
+	die sprintf("%d/%02d is not unlocked yet\n", $year, $day) if !isUnlocked($year, $day);
+
+	return ($year, $day);
+}
+
+# always downloads, so a page saved before part 2 unlocked gets replaced
+sub problem {
+	my ($year, $day) = dayArgs('problem', @_);
+
+	my $dbh = connectDB();
+	my $session = session($dbh);
+	die "no session cookie stored in aoc.sqlite\n" if !defined $session;
+
+	my $html = fetchProblem($year, $day, $session);
+
+	my $dir = sprintf('%d/%02d', $year, $day);
+	for my $path ("$root/$year", "$root/$dir") {
+		next if -d $path;
+		mkdir $path or die "can't create $path: $!\n";
+	}
+
+	my $name = "$dir/problem.html";
+	my $file = "$root/$name";
+	open(my $fh, '>:raw', $file) or die "can't create $file: $!\n";
+	print $fh $html;
+	close $fh or die "can't write $file: $!\n";
+
+	print "saved $name\n";
+
+	return;
+}
+
+sub inputCommand {
+	my ($year, $day) = dayArgs('input', @_);
+
+	print input(connectDB(), $year, $day);
 
 	return;
 }

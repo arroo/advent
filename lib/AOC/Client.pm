@@ -15,6 +15,7 @@ our @ISA = qw(Exporter);
 our %EXPORT_TAGS = (
 	'all' => [qw(
 		fetchInput
+		fetchProblem
 		checkSession
 		submitAnswer
 		parseResponse
@@ -121,6 +122,20 @@ sub fetchInput {
 	my ($status, $content) = request('GET', baseURL() . "/$year/day/$day/input", $session);
 
 	die "fetching $year day $day input failed: " . summarize($status, $content) . "\n" if $status != 200;
+
+	return $content;
+}
+
+# download a day's puzzle page; with a session it includes part 2 once that is unlocked
+# dies when it isn't available
+sub fetchProblem {
+	my ($year, $day, $session) = @_;
+
+	die "no session cookie\n" if !defined $session;
+
+	my ($status, $content) = request('GET', baseURL() . "/$year/day/$day", $session);
+
+	die "fetching $year day $day puzzle failed: " . summarize($status, $content) . "\n" if $status != 200;
 
 	return $content;
 }
