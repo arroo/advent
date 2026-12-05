@@ -5,8 +5,6 @@ use warnings;
 
 require Exporter;
 
-use List::MoreUtils qw(natatime);
-
 use Data::Dumper;
 $Data::Dumper::Sortkeys = 1;
 
@@ -18,17 +16,15 @@ our @EXPORT_OK = qw(partOne partTwo);
 my $any = '?';
 
 sub solve {
-	my ($line) = @_;
-
-	my @barcode = split //, $line;
+	my ($barcode) = @_;
 
 	# for each subset of a certain size, fold them on top of each other
-	SIZE: for my $size (1 .. scalar @barcode) {
+	SIZE: for my $size (1 .. scalar @$barcode) {
 
 		my @merged = ($any) x $size;
 
-		for my $i (0 .. $#barcode) {
-			my $colour = $barcode[$i];
+		for my $i (0 .. $#$barcode) {
+			my $colour = $barcode->[$i];
 			my $slot = \$merged[$i % $size];
 
 			if ($colour eq $any) {
@@ -44,7 +40,7 @@ sub solve {
 		return $size;
 	}
 
-	die "unsolvable: $line\n";
+	die 'unsolvable: ' . join('', @$barcode) ."\n";
 }
 
 sub partOne {
@@ -54,7 +50,7 @@ sub partOne {
 		sub {
 			my ($acc, $line) = @_;
 
-			return $acc + solve($line);
+			return $acc + solve([split //, $line]);
 		},
 		$lines,
 		0,
@@ -64,7 +60,7 @@ sub partOne {
 sub partTwo {
 	my ($lines) = @_;
 
-	return solve(join('', @$lines));
+	return solve([split //, join('', @$lines)]);
 }
 
 1;
